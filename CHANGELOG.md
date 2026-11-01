@@ -11,6 +11,14 @@ explorer pin lives in `pyproject.toml` and the KG version comes from
 
 ## [Unreleased]
 
+### Fixed
+- **Preflight's "a newer version exists" check now orders pre-releases
+  correctly.** It used `sort -V`, which ranks `1.0.0` below `1.0.0-rc.1`. Once a
+  final release followed a pre-release of the same number, everyone on the final
+  release would have been told the pre-release was newer. It now compares with
+  Python's `packaging` (now a direct dependency) and skips tags it can't parse.
+  No current version is affected, since every tag so far is an alpha.
+
 ## [0.2.0-alpha.2] — 2026-11-01
 
 Third dogfood harvest, from the analysis of which nitrogen compounds

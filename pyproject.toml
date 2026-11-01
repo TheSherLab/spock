@@ -26,6 +26,7 @@ dependencies = [
     "adjusttext>=1.1",
     "biopython>=1.83,<1.87",  # 1.87+ has no Intel-Mac wheels
     "pytest>=8",
+    "packaging>=23",
 ]
 
 # The explorer is pulled from a pinned git tag — no sibling clone needed.
