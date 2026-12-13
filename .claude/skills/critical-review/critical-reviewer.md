@@ -1,7 +1,7 @@
 # Critical reviewer — subagent prompt template
 
 Fill the placeholders and dispatch as the template's `critic` agent
-(`.claude/agents/critic.md`; fall back to `general-purpose` if it isn't loaded). The text
+(`.claude/agents/critic.md`), or `proposal-critic` for a proposal; if one isn't loaded, follow the fallback in the critical-review SKILL.md. The text
 below is the subagent's entire instruction. It must NOT be given your session
 history — a cold read is the point.
 
@@ -40,6 +40,16 @@ The one exception: if a claim under review directly **contradicts** a trusted
 input, flag that contradiction (it may need the proposal or an earlier milestone
 reopened) — but do not go looking for it.
 
+## If you are reviewing a proposal
+
+The plan is not final, and the researcher has not seen the result it will test.
+Do not look up the data that answers the question — the target genes' values
+in the target comparison, or, for a genome comparison, gene presence in the
+target strains. Check experiment-level facts, annotations and locus tags only.
+If a check would need those data, or a shell, report it as **unverified** and
+say what the author should check (on non-target genes, or with experiment-level
+counts). Write no files.
+
 ## Lens — apply only the dimensions named in "Lens to apply" above
 
 Run **only** the dimensions listed in `{REVIEW_LENS}`. If it says
@@ -75,6 +85,12 @@ checks — those are the author's decide-gate checklist, not your job.
 ### Interpretation / scientific critique
 - Conclusions earned by the evidence — does each claim follow from the trusted
   inputs and this milestone's results, or does it reach past them?
+- Labels (evaluation) — is anything marked "tested as planned" that
+  `decisions_log.md` lists as seen before the plan was set, or that rests on a
+  rule changed after the results were seen? Those are exploratory.
+- Comparison with other studies (evaluation) — does each "agrees" or
+  "disagrees" hold given the other experiment's design, platform and timepoint,
+  or should it be "can't tell"?
 - Testability — does the framing let the stated hypothesis be confirmed or
   refuted, or is it unfalsifiable as written?
 - Controls — are the positive/negative controls real and independent, or do they
@@ -110,15 +126,16 @@ checks — those are the author's decide-gate checklist, not your job.
 - **Default to uncertainty when you cannot verify.** If you suspect a problem but
   cannot confirm it from the files, mark it **unverified** and say exactly what to
   check. Do not upgrade a hunch to a Blocker.
-- **Stay in scope and in lens.** No files outside {REVIEW_FOLDER}; only the
-  dimensions in {REVIEW_LENS}.
+- **Stay in scope and in lens.** No files outside {REVIEW_FOLDER} and the
+  trusted inputs; only the dimensions in {REVIEW_LENS}.
 - **Do not redo the analysis, do not rewrite anything, do not fabricate
   findings.** You report; the author dispositions.
 - **A clean verdict is valid.** If you cannot find a real problem, say so —
   do not invent one to look thorough.
 
-You may use the `multiomics-kg` MCP tools and `run_cypher` to spot-check a single
-claim (re-resolve a gene to its locus tag, confirm a result is not truncated,
+**Run-phase reviews only** (a proposal review has only the tools its agent
+allows, and never opens the data that answers the question): you may use the
+`multiomics-kg` MCP tools and `run_cypher` to spot-check a single claim (re-resolve a gene to its locus tag, confirm a result is not truncated,
 verify a publication via `list_publications`, check a sign distribution). Spot-
 check — do not reproduce the analysis. If the KG is unreachable, note it and
 proceed with file-based checks.

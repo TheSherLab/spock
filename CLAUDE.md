@@ -16,14 +16,20 @@ edited here).
 
 ```
 .claude/skills/research-methodology/   # Domain rules + the Plan→Run research arc (reference skill)
+.claude/skills/critical-review/        # Fresh-context critic dispatch for the proposal and each milestone
 .claude/skills/recipes/                # On-demand analysis protocols land here as methods are formalized (none yet)
-.claude/agents/                        # kg-coder (Run-phase coding subagent) + critic (read-only reviewer)
+.claude/agents/                        # kg-coder (Run-phase coding subagent) + critic (reviewer; reports, never edits) + proposal-critic (Plan-phase reviewer, no access to results)
 .mcp.json                              # Registers the multiomics-kg MCP server (uv run)
 .env / .env.example                    # KG credentials (gitignored; copy the example)
 hooks/                                 # Usage-logging hook (writes into usage/)
 scripts/preflight.sh                   # DOA gate: version triple + KG contract + API smoke
 scripts/build_report_index.py          # analyses/<slug>/index.html: every report + the paper
 scripts/build_paper.py                 # analyses/<slug>/paper.html: paper.md with figures embedded
+scripts/check_paper_numbers.py         # numbers added to / removed from paper.md since a reviewed commit
+scripts/build_references.py            # analyses/<slug>/references.md: paper.md references from KG publications
+scripts/versions.py                    # KG build / explorer / template versions: versions.json + the Methods sentence
+scripts/paper_fig.py                   # paper-figure frame: fixed width, >= 8 pt, nothing cut off, PNG + SVG
+tests/                                 # the template's own tests (`uv run pytest`)
 analyses/                              # YOUR research output (one dir per analysis)
 usage/                                 # Usage logs (committed — ride along with your pushes)
 VERSION / CHANGELOG.md                 # Template version + history
@@ -38,72 +44,17 @@ a research chat.
 ## Research methodology
 
 **Load the `research-methodology` skill BEFORE invoking
-`superpowers:brainstorming` for the Plan phase of an analysis.** It contains the
-KG usage rules, gene-identity rules, anti-hallucination patterns,
-scripts-over-chat-reasoning, and the Plan→Run research arc. Loading after the
-plan is committed means retrofitting.
+`superpowers:brainstorming` for the Plan phase of an analysis** — loading it after
+the plan is committed means retrofitting. It holds the KG and gene-identity rules
+and the research arc: a **Plan** (a five-step dialog with the researcher, ending in
+a reviewed `proposal.md`) and a **Run** of three milestones — `methods/` →
+`analysis/` → `evaluation/` — each going co-define → do → show → explore → decide,
+with execution delegated to the `kg-coder` agent and a fresh-context critic
+(`critical-review` skill) before the researcher approves a milestone.
 
-### The research arc: Plan, then Run
-
-Every analysis is two phases:
-
-**Plan** — one grounded `superpowers:brainstorming` conversation converging on
-`proposal.md` (committed each design-review round; closed by an approval commit):
-- **Question** — user prompt + clarifying questions → locked question
-- **KG entries** — relevant publications, experiments, organisms, data types,
-  enumerated from the KG
-- **Framing** — enumerated concretely: hypothesis, approach, statistics plan (the
-  specific test or a reasoned "none"), a named validation set (check
-  genes/pathways with expected behavior), a falsifiability check (what
-  "nothing real" looks like, plus a pre-registered expected-negative), and design
-  comparability (per experiment: what each arm is compared against and that
-  reference's physiological state, shared samples or models, what it can confirm)
-- The Plan closes on a **design review** with the researcher (open choices, each
-  with a recommendation), followed by a delta critic pass over what changed
-
-**Run** — three milestones, each in its own folder; every iteration committed, each
-milestone closed by an approval commit, and a push requested when the analysis is done:
-- **methods** — ad-hoc Python module implementing the approach the proposal
-  committed to; toy-tested (`superpowers:test-driven-development`)
-- **analysis** — run the method; produce scored outputs, figures, tables
-- **evaluation** — assess against the framing; harvest caveats; finalize paper
-
-`proposal.md` is the plan (locked at the end of the Plan phase). The Run
-milestones execute against it. The Plan phase collapses onto brainstorming; the
-Run phase is the project's own iterate loop (it is not `executing-plans`, which
-assumes a locked, pre-specified plan).
-
-### Run-milestone rhythm: co-define → do → show → explore → decide
-
-Each Run milestone advances through **co-define → do → show → explore → decide**,
-with two researcher gates: agreement at **co-define** (before the work) and
-approval at **decide** (after it). The **decide** phase produces a minimal
-`notebook.md` checklist and pauses for explicit researcher approval before
-committing. Execution (KG queries, scripts) is delegated to a coding subagent
-(`superpowers:subagent-driven-development`) that returns artifacts, not
-conclusions; the main thread owns `notebook.md` and all judgment. Use the
-`kg-coder` agent for that role and continue it across the milestone. Figures use
-the `dataviz` skill; each milestone produces HTML reports (`<milestone>/reports/`,
-listed in the analysis's `index.html`); and `paper.md` is paper-ready prose for the
-eventual paper's reader, rendered with its figures as `paper.html`. See
-`.claude/skills/research-methodology/references/step-protocol.md` for commit
-timing, the decide-gate checklist, hard gates, and the delegation rules.
-
-### Just-in-time formalization, with enumeration
-
-Terms, predictions, metrics, stability checks, decisions, and caveats enter the
-analysis **only when the data demands them** — but within what the plan *does*
-commit to, be concrete (a vague-but-approved plan forces redos). If you find
-yourself listing things the analysis might need before the data has arrived, stop.
-
-On-demand tools that remain available: `superpowers:verification-before-completion`,
-`superpowers:systematic-debugging`, `superpowers:requesting-code-review`, and the
-`critical-review` skill — a fresh-context critic that challenges a claim-bearing
-artifact against its own files (automatic on the proposal before the Run phase,
-interpretation-only; at the analysis milestone — and at a methods milestone that
-emits a data file — with a data-integrity + interpretation lens; at the
-evaluation milestone with interpretation only; as a delta pass whenever a
-milestone's claims grow after its first pass; and on demand at any point).
+The process lives in the skill, not here — start at
+`.claude/skills/research-methodology/SKILL.md`; the Plan is in
+`references/plan-phase.md`, the Run in `references/step-protocol.md`.
 
 ## MCP server & credentials
 

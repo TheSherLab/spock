@@ -1,250 +1,341 @@
-# Research notebook
+# Notebook, paper, friction log, and method code
 
-## Step protocol and enforcement
+What goes *in* the analysis's written files, and how method code is verified.
+When each is written is in [step-protocol.md](step-protocol.md); the Plan's
+`decisions_log.md` is in [plan-phase.md](plan-phase.md#how-the-dialog-reads-decisions_logmd).
 
-For per-milestone commit timing, hard gates, and the decide-gate checklist, see [Step protocol](step-protocol.md). This document owns the notebook **format and content**; step-protocol owns **when things happen and what gates enforce them**.
+## Contents
+1. [notebook.md](#notebookmd)
+2. [paper.md](#papermd)
+3. [gaps_and_friction.md](#gaps_and_frictionmd)
+4. [Verifying the method](#verifying-the-method)
 
----
+## notebook.md
 
-Every analysis is a **Plan phase** that converges on `proposal.md`, then a **Run phase** driven by **per-milestone interactive notebooks** — one `notebook.md` per Run milestone folder — plus a single `paper.md` at the analysis root that grows as a polished write-up. Execution is delegated to a coding subagent; quality control, exploration, and decision-making are always interactive and stay in the main thread (see [Code lifecycle](#code-lifecycle-analysis-first-productize-later)).
+One per Run milestone, written by the main thread (kg-coder's run-manifest is
+pasted into the mechanical sections; every interpretive section is yours).
+Freeform prose; use the sections that apply:
 
-## Just-in-time formalization
+- **Context** — what this milestone is for; what the proposal or the previous
+  milestone set up.
+- **What I did** — scripts with command lines for non-trivial runs; KG queries.
+- **Results** — summary tables as markdown (the real numbers, not paraphrase);
+  links to full tables in `data/` and figures; publications resolved through
+  `list_publications`, never from memory.
+- **Surprises** — anomalies and oddities worth flagging.
+- **Decisions** — forks taken this milestone, in prose with dates.
 
-Plans, framings, predictions, metrics, terms, decisions, and caveats enter the analysis **only when the data demands them**. Nothing is enumerated in advance "just in case." Its partner is **enumeration**: within what the plan *does* commit to, be concrete — a vague-but-approved plan is what forces redos.
+What to show, by milestone:
+- **methods:** 2–3 genes worked through the formula step by step with real
+  numbers; the output's distribution, range, NaNs; the positive controls ("glnA
+  should score high — does it?").
+- **analysis:** the full results table; best and worst; anything unexpected;
+  comparison with what the framing expected.
+- **evaluation:** the findings table with labels and numbered meanings; the
+  comparison with other studies; predictions held or not, read through the
+  decision rule (if a pre-set rule was deferred, report "not evaluated as
+  planned", never a post-hoc substitute); stability checks; caveats.
 
-Look at the data before drafting the plan. Pull what's in the KG — counts, fields, coverage — then propose the minimal framing that fits, stated concretely. Start simple; expand only when a specific finding forces it.
+### Decide-gate checklist
 
-Concrete rules:
-- **The Plan phase grounds the dialogue in MCP queries, not assumptions.** Before locking scope or framing, run `list_publications`, `list_experiments`, `list_organisms` filtered to the prompt's context. Surface counts and structural surprises (e.g. "axenic RNA-seq is single-contrast, not time-course") in the dialogue. Capture the queries and key counts in `proposal_notebook.md`.
-- **The Plan phase locks the question and framing, not sub-questions.** Sub-narratives that form during dialogue (e.g., "protein persists while mRNA is gone") are for the Run phase to test. Defer; note them.
-- **Ask what the result is for before locking the question.** Is this a standalone result, or part of a paper (or a rewrite of one)? Whose hypothesis is it — the researcher's own, possibly unpublished, or a published claim being tested? The answer changes what counts as a finding and who is anchored to it. *(N-import coculture: the anchor was the researcher's own preprint, which the analysis was rewriting; the Plan learned this only at approval.)*
-- **Framing has a floor, not a template.** The floor — all six, stated concretely: hypothesis in prose; approach (how and why); a deliberate statistics decision (the specific test and thresholds, *or* an explicit reasoned "none, because descriptive"); a named validation set (genes/pathways whose behavior is already known, with the expected behavior if the method works); a falsifiability check (the result that would say the method found nothing real, and a pre-registered expected-negative class that should *not* score if the signal is genuine); and design comparability (below). Nothing beyond the floor unless the data forces it.
-- **Design comparability — one row per experiment used.** A metric can be comparable while the *designs* are not. For each experiment, state: its role in the analysis; what each arm is compared against (the reference sample, and that sample's physiological state — growth phase, nutrient status, sampling day); whether its contrasts share samples or one fitted model (if so they are not independent evidence); and what it can and cannot confirm. The KG does not hold everything here — reference-culture physiology often lives only with the researcher — so **ask the researcher** for the culture states the KG doesn't record, and mark those cells as researcher-supplied. A table is the natural form. *(Two analyses running: Alteromonas coculture hit an FDR-family-size trap across experiments; N-import coculture missed that late coculture vs early axenic confounds partner with starvation length, that the axenic "early" reference was a late-decline culture, that each arm's RNA reference was its own already-stressed exponential phase, and that the coculture-vs-axenic contrasts were algebraically one fitted model.)*
-- **Predictions are named, not matrixed.** If confirmation bias is a real risk, name 1–3 predictions — not a 4×4 matrix of ordering and thresholds.
-- **Stability checks are added when a specific result triggers them**, not planned up front.
-- **Decisions are written when forced by data**, not anticipated. No "we may decide X" placeholders.
-- **The methods milestone is minimal — unless it constructs the entity set.** A method that scores a set the proposal already defines is an ad-hoc Python module implementing exactly that approach. A method that *builds* the set — transport systems, a curated candidate list, tiers, classes, links between parts — is a **discovery milestone**: plan it as one. Expect many decisions at its decide gate (budget the researcher's time for them), several versions of the module, and the layered verification in [Phase 1 — Analysis code](#phase-1--analysis-code-methodology-first). *(Both analyses so far: Alteromonas coculture became a discovery milestone by accident; N-import coculture planned one and took 21 decisions across seven module versions.)*
-- **Caveats are harvested at the evaluation milestone** from what actually happened; not pre-cataloged.
+The notebook ends with exactly this — don't extend it:
 
-This principle governs the whole arc. If you find yourself listing or architecting things the analysis might need before the data has arrived, stop.
+- **Outputs produced** — files in `scripts/`, `data/`, `figures/`, with command
+  lines for non-trivial scripts.
+- **Results presented** — summary tables inline; links to full tables and
+  figures.
+- **QC gate** — what was checked → result, one line each.
+- **Decisions** — prose + date; omit if none.
+- **Advance rationale** — one line: why this milestone is ready to close.
 
-## The arc
+**Labels** (P2, tier B) are allowed within one document only when paired with a
+readable name in the same paragraph; never across files ("see D7 in
+decisions.md"). **On redo the notebook is overwritten**, not appended — it
+describes the attempt that worked; git keeps the rest.
 
-**Plan phase** — one grounded `superpowers:brainstorming` conversation converging on `proposal.md`:
-1. **Question** — the locked research question, plus what it is for (standalone result or part of a paper; whose hypothesis)
-2. **KG entries** — relevant publications, experiments, organisms, data types, enumerated from the KG
-3. **Framing** — hypothesis, approach, statistics plan, validation set, falsifiability check / expected-negative, design comparability, all in KG terms (the enumerated floor above)
+## paper.md
 
-`proposal.md` is the **research proposal**, locked at the end of the Plan phase. The Run phase executes against it.
+One `paper.md` at the analysis root, **written for the reader of the eventual
+paper**: each section drops into a manuscript as is. The skeleton exists from
+the scaffold; each milestone writes its own section at decide, and earlier
+sections are revised when a later milestone changes them — never left for a
+final rewrite.
 
-**Run phase** — three milestones, each in its own folder:
-- **methods** — implement the approach the proposal committed to as an ad-hoc Python module; toy-test it
-- **analysis** — run the method; produce scored outputs, figures, tables
-- **evaluation** — assess results against the framing; harvest caveats; finalize the paper
-
-The Plan phase produces `proposal.md` + `proposal_notebook.md` (grounding queries, counts, rejected alternatives). It is interactive, not scripted, but not assumption-driven — MCP queries ground the conversation. Run milestones add `scripts/`, `data/`, `figures/`, and QC alongside `notebook.md`.
-
-## The Run-milestone rhythm: co-define → do → show → explore → decide
-
-Every Run milestone advances through these phases (see [step-protocol.md](step-protocol.md) for commit timing, gates, and delegation):
-
-- **co-define** — before doing the work, propose the milestone to the researcher in plain language (what it should produce, the judgment calls, why) and let them shape it; begin only once you've agreed
-- **do** — the coding subagent does the agreed work; outputs land wherever they naturally belong
-- **show** — the main thread populates `notebook.md` from the subagent's returned artifacts and run-manifest
-- **explore** — investigate anomalies, surprises, or gaps; each question is a new request to the same coding subagent, returning the artifact that answers it; the main thread interprets
-- **decide** — finalize notebook, update paper.md, run critical review (analysis + evaluation; methods when it emits a data artifact; a delta pass if claims grew after the first pass), present state to researcher, commit on approval
-
-## notebook.md format
-
-One `notebook.md` per Run-milestone folder. Freeform prose, not a rigid template — include what applies to the milestone. **The main thread owns and writes `notebook.md`** — it pastes the coding subagent's factual run-manifest verbatim into the mechanical sections (What I did, raw Results tables) and writes every interpretive section itself. The subagent never writes conclusions into the notebook (see [Code lifecycle](#code-lifecycle-analysis-first-productize-later)).
-
-### Recommended sections
-
-- **Context** — what this milestone is for; what the proposal or prior milestone set up
-- **What I did** — work performed; scripts run with their command-line invocation for non-trivial cases; KG queries issued
-- **Results** — summary tables shown inline (as markdown tables, not prose paraphrases); links to full tables in `data/` and figures in `figures/` produced this milestone; cited publications from the KG by DOI or experiment ID — resolved via `list_publications`, never from memory (see [anti-hallucination.md — Category 5](anti-hallucination.md#category-5-source-of-truth-verification-failures))
-- **Surprises** — anomalies, data oddities, unexpected distributions worth flagging
-- **Decisions** — in prose with dates, if any forks were taken this milestone; omit if none
-- **Advance rationale** — one line at the end
-
-### Decide-gate checklist (end of notebook.md)
-
-At milestone close, the notebook ends with this checklist (see [step-protocol.md](step-protocol.md) for the approval gate):
-
-- **Outputs produced** — filenames in `scripts/`, `data/`, `figures/`, with command lines for non-trivial scripts (for reproducibility)
-- **Results presented** — summary tables shown inline in `notebook.md`; links to full tables and figures generated this milestone
-- **QC gate** — what was checked → result (one line per check)
-- **Decisions made this milestone** — prose + date, if any; omit the section if none
-- **Advance rationale** — one line, why this milestone is ready to close
-
-The checklist must stay this minimal. It is not a template to extend with optional fields. Inflation of this list reintroduces the premature-formalization failure that the per-milestone notebook is designed to prevent.
-
-### Labels
-
-Labels are permitted within a single document when each label is paired with a short readable name in the same paragraph on first mention. **No cross-file labels.**
-
-- OK: "the coculture-stronger prediction (2) was not supported; (2) rests on the assumption that axenic cells shut down before fully engaging response"
-- Not OK: "P2 failed" (no name) or "see D7 in decisions.md" (cross-file label)
-
-If paired-label-plus-name still obscures content, drop to prose-only — labels are a convenience, not a requirement.
-
-### Overwrite vs append
-
-A milestone's `notebook.md` represents what-we-now-believe-happened in that milestone. On redo, the notebook is **overwritten**, not appended — the narrative reflects the successful attempt, not a log of past attempts. The prior attempt lives in git history (see [step-protocol.md — Redo path](step-protocol.md)).
-
-`gaps_and_friction.md` is **append-only** (see below).
-
-## paper.md growth pattern
-
-Single `paper.md` at the analysis root. **It is written for the reader of the eventual paper, not for the team that ran the analysis**: each section must drop into a manuscript as is — its Methods into a Methods section, its Results into Results — with nothing to strip out first. Skeleton sections exist from day 1 (seeded by Claude during scaffolding at the start of the Plan phase) and fill in as the analysis advances — during the Plan phase and each Run milestone's **decide** phase, after the notebook is finalized but before the commit.
-
-**`paper.md` is journal prose. The process record lives elsewhere.** The notebooks, `proposal.md`, critic files and `gaps_and_friction.md` carry the how-we-got-here; `paper.md` carries only what a reader of the paper needs:
-- **No internal vocabulary** — no milestone names, decide gates, step labels, critic findings, version numbers of the module, or labels like "E7" or "tier B" unless defined in the text as they would be in a paper.
-- **No file paths or script names** in the prose. Methods name the data sources (publications, experiments, KG release), the procedure and the statistics, as a Methods section would.
-- **Figures and tables by number** ("Fig. 2", "Table 1"), each with a caption. Put a figure in with image syntax, the caption as the alt text and the path relative to `paper.md`: `![Fig. 2. Transport genes, log2FC coculture vs axenic …](analysis/figures/fig2_transport.png)`. Tables are markdown tables with a "Table 1." caption line above. `scripts/build_paper.py` renders this into `paper.html` with every figure embedded — one self-contained file to read, send, or print to PDF (see [figures-and-reports.md](figures-and-reports.md)).
-- **Every number in the text traces to a data file.** The trace is recorded in the milestone's `notebook.md`, not in the paper.
-- **Every citation is in References, and every reference is cited**, resolved through `list_publications` (below).
-- **Tags stay out of the prose.** `[KG]` / `[interpretation]` / `[gap]` tags (Rule 3) belong to the notebooks; in `paper.md` the same distinction is made in words, as a paper would ("the data show …" vs "this suggests …").
-
-*(N-import coculture: `paper.md` drifted into a process record — internal vocabulary, file paths, two cited papers missing from References and one listed but uncited — and a separate journal-style manuscript had to be written at the end.)*
-
-**The conclusion leads with a findings table.** At the evaluation milestone, the Discussion opens with one table — one row per question or route, one column per reference or condition, a short verdict in each cell — followed by **numbered plain-language meanings**, one per pattern in the table, each a sentence or two a biologist outside the project could restate. Caveats go in their own short section after the meanings, each tied to the finding it limits. Do not fold every caveat into the conclusion sentence: critic-hardened prose that carries all its caveats inline becomes unreadable. *(N-import coculture: the researcher rejected the critic-hardened conclusion as "a long paragraph that says we know nothing"; a findings table plus numbered meanings fixed it.)*
-
-| paper.md section | Populated from |
+| Section | Written at |
 |---|---|
-| Question | Plan phase (proposal) |
-| Background | Plan phase (KG entries and prior work) |
-| Methods | Plan phase (framing) + methods milestone (implementation) |
-| Results | analysis milestone |
-| Discussion (findings table → numbered meanings → caveats) | evaluation milestone |
-| References | accumulates across every phase that cites publications |
+| Abstract | evaluation or write-up, last — 150–200 words: question, approach, findings, meaning |
+| Question, Background | Plan |
+| Methods | methods milestone (the proposal's framing + the implementation); updated at analysis for anything added, and at evaluation for the statement of what was specified in advance and seen first |
+| Results | analysis, after its storyline is agreed |
+| Discussion | evaluation, its storyline agreed the same way |
+| References | every phase that cites |
+| Supplementary information | any milestone |
 
-References are populated as publications are cited. Every reference must be resolved through `list_publications` and cited by DOI — never drafted from intrinsic knowledge (see [anti-hallucination.md — Category 5.2](anti-hallucination.md#52-publication-attribution-from-training-knowledge)). Citation format inside prose can be short (author-year or numeric); the References section at the end carries a full reference with its DOI for each publication. KG experiment IDs are internal: they go in the notebooks, and `paper.md` names a dataset as a paper would (the publication, organism, condition, and the KG release used, stated once in Methods).
+**Journal prose; the process record lives elsewhere.**
+- No internal vocabulary (milestones, gates, critic findings, module versions,
+  undefined labels), no file paths or script names, no `[KG]` tags — make the
+  same distinction in words ("the data show …" vs "this suggests …").
+- Figures and tables by number with captions. A figure goes in as
+  `![Fig. 2. Caption …](analysis/figures/fig2.png)`; a table is a markdown table
+  under a "Table 1." line. `build_paper.py` renders `paper.html` with figures
+  embedded and fails on a missing figure.
+- Every number traces to a data file (the trace lives in the notebook).
+- Statistics in journal form ("corrected p = 2 × 10⁻¹⁰", not "BH padj 2e-10");
+  groups named for what they are ("responders"), not cluster numbers; one term
+  per concept, defined at first use.
 
-When the analysis ends, the paper ends. A recurring failure mode was deferring write-up to a final step that never happened — `paper.md`'s incremental growth prevents this. At the evaluation milestone's decide phase, read `paper.md` top to bottom once as a journal reviewer would, against the list above, before presenting it.
+*(N-import: `paper.md` drifted into a process record and a separate manuscript
+had to be written at the end.)*
 
-## gaps_and_friction.md (transitional)
+**A paper tells a story, not what was done in order.** Before writing Results,
+agree with the researcher: (1) the answer in three to five plain sentences;
+(2) the Results as headings, each a one-sentence claim, in argument order —
+usually the big picture first (does the set respond? to what?), then finer
+structure (which genes, when); (3) one figure per claim. Several analyses that
+point at one idea become one section. Each section opens with why it matters
+and closes with what it adds to the answer; the headings and first sentences
+alone should carry the argument. Method detail goes to Methods, long lists to a
+figure or supplementary table, robustness checks one sentence each. More than
+three numbers in a paragraph — would a figure carry them? Before presenting,
+read it as a biologist who never saw the notebooks. Paper figures are their own
+set ([figures-and-reports.md — Paper figures](figures-and-reports.md#paper-figures--a-separate-set-made-for-the-storyline)).
+*(hli light stress: the first draft was the notebook in sentences; the
+researcher rewrote it over a dozen rounds — "no narrative … too low-level".)*
 
-A top-level file at `analyses/<slug>/gaps_and_friction.md` captures friction encountered during the analysis, distinct from decisions:
+**Each Results paragraph has four parts, in this order:**
+1. **Why** — the question this paragraph answers, or why the check was needed,
+   in one sentence ("A test that misses a known response cannot show that one
+   is absent, so we first …").
+2. **What was done** — one sentence, naming the condition or culture concretely.
+3. **What it showed** — numbers and direction first, one finding per sentence;
+   a run of values (several genes, fold changes) goes to a figure or the
+   Supplementary Text, with the count in the sentence ("two of four markers
+   fell").
+4. **Bottom line** — the closing sentence says what the paragraph means for the
+   question ("So the method finds a known response, and the stresses that could
+   be checked did stress the cells.").
 
-- **Decision** = a fork the analysis had to take, based on data → logged in the relevant milestone's `notebook.md` (or `proposal.md` if the fork was in the Plan phase)
-- **Friction** = a problem that slowed us down, surprised us, or revealed a gap in methodology / KG / tooling → logged in `gaps_and_friction.md`
+One idea per sentence. A section is two to four such paragraphs; anything
+longer moves its detail to the Supplementary Text. *(hli non-MED4: three
+rounds of researcher rewrites — "targeted to Claude Code, not a reader", dense
+clauses not understood, paragraphs without a bottom line, a seven-paragraph
+section "over complicated".)*
 
-These can co-occur — a methodology gap can force both a decision and a friction entry. Log in both places when that happens.
+### Discussion
 
-**What goes in `gaps_and_friction.md`:**
-- KG data issues and bugs encountered
-- MCP tool schema or capability mismatches (see [anti-hallucination.md — Category 5.1](anti-hallucination.md#51-mcp-tool-capability-from-memory))
-- Methodology gaps discovered during execution (nuances the framing didn't anticipate)
-- Anti-hallucination corrections (claims from memory caught by verification)
-- Process friction (things that slowed the work)
-- **What worked** — a practice that caught an error or saved time and should be kept (a check, a prompt pattern, a way of splitting work). The log is the evidence base for writing up best-known methods, so it records wins as well as problems.
+The Discussion is an argument in prose for the paper's reader; the itemised
+evaluation lives in the Supplementary Discussion. *(hli non-MED4: a Discussion
+built as findings table → numbered meanings → comparison table → caveats "reads
+more like a technical report than a discussion"; it was moved to the supplement
+and rewritten.)*
 
-Each entry is prose with a date, a short name, a **type tag**, what happened, and — if relevant — the workaround and the downstream impact on methodology/KG/tooling. Type tags, one per entry, so logs from many analyses can be pooled:
+**Main text — four to six paragraphs, in this order:**
+1. **The question and the answer.** What was asked, and the main finding in
+   plain words, with the figure that summarises it.
+2. **One paragraph per main finding.** What it means; how it sits with earlier
+   work (named in the sentence, "Together with the earlier MED4 analysis …");
+   the alternative readings. Descriptive or exploratory findings say so in the
+   first sentence ("Descriptively, …").
+3. **What remains open.** The limits that matter, each stated as the reason a
+   part of the question stays open ("we could not show X: Y, and with only N
+   experiments …").
+4. **What would settle it.** The experiments or data that would close the open
+   parts.
+5. **Pointer.** One sentence pointing to the Supplementary Discussion for the
+   finding-by-finding account.
+
+The Discussion carries the few numbers its argument turns on ("30% against
+11%", "p = 0.18"); the full statistics stay in the Results.
+
+**One conceptual figure** closes the main Discussion: a schematic of the
+findings (conditions, gene groups, the reading), not a data plot. Its caption
+says what each element stands for.
+
+**Supplementary Discussion — the itemised evaluation, in this order:**
+1. **Summary of findings** — a table, one row per finding: the result, and
+   **tested as planned** or **exploratory** (omitted in an exploratory
+   analysis, which says so once in Methods). Name it "Summary of findings",
+   not "Table 1", so it doesn't collide with the main tables.
+2. **Comparison with other studies** — each finding against the
+   other KG experiments or publications that bear on it (via
+   `list_publications`): **agrees / disagrees / can't tell**, and why (design,
+   platform, time point, strain, gene not measured). "Can't tell" is common and
+   valid; a split result gives the counts ("agrees for 14 of 18 linked genes;
+   4 not up") rather than one verdict. KG data only; any reading of why studies differ is worded as
+   interpretation. A comparison with the study that produced the data re-reads
+   that study's own data: call it consistency, not replication. List every gene
+   the KG links to the source's statement, including those that disagree, and
+   give the source's magnitudes where the KG holds them — publication links can spread one
+   sentence over more genes than it names, and gene names may not follow the
+   paper's numbering. *(hli light stress: a "three hli genes" sentence was
+   linked to 18 genes.)* A comparison with an earlier analysis goes here too,
+   one verdict per conclusion.
+3. **Caveats**, grouped under the finding each one limits. *(N-import: the
+   critic-hardened conclusion read as "a long paragraph that says we know
+   nothing".)*
+
+**The two labels.** *Tested as planned* only if the proposal's decision rule
+produced it on data nobody looked at before the plan was set
+(`decisions_log.md` lists what was seen early). Anything seen in planning, found
+in exploration, or produced by a rule changed after the results were seen is
+*exploratory*. Methods states once which analyses were specified in advance and
+what was examined first. An exploratory analysis says once that it is
+exploratory, with no per-row labels. **One exception:** a finding that emerged
+stays exploratory, but a test of its prediction — logged before the test data
+was opened, on data not used to find it — is *tested as planned*; the paper says
+where the prediction came from and how independent the test data is
+([step-protocol.md — explore](step-protocol.md#explore)).
+
+### Citations and supplementary information
+
+Background and Discussion cite what frames the question and the findings;
+Methods cite every publication whose data is used, where its data is described,
+and state once the versions the results came from: the KG release, the explorer
+and the Spock template. Take the sentence from `scripts/versions.py` (the last
+milestone's `versions.json`); it names a commit for anything that isn't a
+release (a KG dev build, an explorer on a branch). Results meant to be shared
+are re-run on released versions first. With more than a handful of
+experiments, add Table S1 (experiment, publication, organism, platform, table
+type, use). Two sources only:
+- **KG publications** — resolved through `list_publications`, cited by DOI.
+  Build the list with `scripts/build_references.py analyses/<slug> --dois-from
+  <experiments CSV>`: author–year cite keys (2006a / 2006b when they collide)
+  and full reference lines in `references.md`, ready for paper.md. DOIs match
+  case-insensitively (a `https://doi.org/` prefix is fine); it stops if one is
+  not in the KG. A name it splits wrongly gets `--cite-override DOI=NAME`.
+- **Databases and annotation tools** the results drew on: gene families, the
+  annotations behind a gene set, ontologies used for enrichment. Cite each in
+  Methods with its version, by its KG source id (`kg_release_info` →
+  `data_sources`; on rows, homolog groups' `source` and genes'
+  `contributing_sources`; for an ontology, the table "Which sources to cite for
+  an ontology" in `docs://analysis/annotation_evidence` — `kegg` terms on genes
+  cite both `kegg` and `eggnog`): add `--source cyanorak --source eggnog …` to the same
+  `build_references.py` run. Versions and references come from the KG; a source
+  with no version in the KG is cited without one, and the Methods say so.
+- **Literature outside the KG** — only through a web search the researcher
+  authorised, for citations only, never data. Record the authorisation in
+  `decisions_log.md`, check each record, and list these after the KG sources,
+  marked as literature. Ask for the authorisation when the first such claim is
+  written; no "[ref needed]" reaches the researcher.
+
+Every citation is in References and every reference is cited; References give
+the full reference with DOI. KG experiment IDs stay in the notebooks.
+
+**Supplementary information** comes after References in the same file: Fig. S1,
+Table S1 …, cited from the text. Long tables are not pasted — they are CSVs
+listed as **Supplementary Data 1, 2 …** with a one-line description and file
+name (the one place file names appear).
+
+## gaps_and_friction.md
+
+The learning record that feeds back into the methodology, the KG and the tools.
+**Friction** — something that slowed the work, surprised you, or exposed a gap —
+goes here; a **decision** goes to the notebook (or `decisions_log.md` in the
+Plan). One event can be both; log both.
+
+Record KG data issues, tool and API mismatches, methodology gaps, corrections of
+claims made from memory, process friction — and **what worked**, so the log can
+become best-known methods. Each entry: date, short name, one tag, what happened,
+and the workaround or impact if any.
 
 | Tag | Use for |
 |---|---|
-| `[pitfall]` | a mistake the method or the agent made, and how it was caught |
-| `[bkm]` | a best-known method: something that worked and should be kept |
-| `[kg-gap]` | data the KG doesn't hold, or holds wrongly |
-| `[tool]` | an MCP / explorer / Claude Code / environment problem |
+| `[pitfall]` | a mistake the method or Claude made, and how it was caught |
+| `[bkm]` | something that worked and should be kept |
+| `[kg]` | data the KG doesn't hold, or holds wrongly (older logs: `[kg-gap]`) |
+| `[tool]` | an MCP, explorer, Claude Code or environment problem |
+| `[api]` | explorer API behaviour (defaults, errors, missing parameters) |
 | `[method-gap]` | something the methodology didn't anticipate |
 
-Example: `2026-10-08 · [pitfall] · offset paging swapped rows` — then what happened, how it was caught, the workaround.
+Write each entry when it happens; the log goes quiet exactly when the late
+milestones get heavy. Append-only; redo entries accumulate. It stays mandatory
+while the methodology is settling; propose retiring it after two consecutive
+analyses log no methodology gaps.
 
-**Write the entry when it happens, not at the end.** The log decays late in a run, when the milestones are heaviest and the lessons most expensive. Two recurring leaks to watch: a `notebook.md` that points at an entry never written, and a **critic finding that exposed a gap the framing didn't anticipate** — that is friction (what the *next* analysis needs to know), not only a disposition (what you fixed in *this* one). The decide gate checks both — see [step-protocol.md — "decide" phase](step-protocol.md).
+## Verifying the method
 
-**Why this is transitional.** The methodology itself is under development. Every analysis teaches us something about what's missing or awkward. `gaps_and_friction.md` is the learning record that feeds back into methodology and KG/tooling improvements. Mandatory while the methodology is being stabilized — likely the first 3–5 analyses. Once the pattern settles, revisit: keep, make optional, or fold into `notebook.md`. Retirement criterion: when two consecutive analyses produce a near-empty `gaps_and_friction.md` (only incidental friction, no methodology gaps), propose retiring the requirement.
+**Reusable logic in a module, specifics in scripts.** A new method's logic lives
+in `methods/<module>.py` — the formula with a worked example, expected I/O, and
+the minimum code — and later milestones' scripts import it. Plain extraction
+and plotting scripts need no module.
 
-Append-only. Redo friction entries accumulate.
+**Toy data before real data** (`superpowers:test-driven-development`): small
+synthetic input, expected output by hand, compare, log it in
+`methods/notebook.md`. A green suite is not enough:
+- **Fixtures in the real file format.** If the pipeline reads a CSV, the
+  fixture's fields are the *strings* a CSV yields. *(Alteromonas coculture:
+  `bool(row["in_candidate"])` on the string `"False"` is truthy; all 27 tests
+  passed on Python booleans, and real data would have collapsed every class.)*
+- **One small real example against an independent answer.** Run the module on a
+  KG case whose answer is known (a control set, a case a source paper states)
+  and compare with an answer built through MCP calls — not through the explorer
+  API the module uses, and not by the module's author. Toy tests catch logic
+  errors; only an independent path catches wrong calls, defaults, filters and
+  paging. Log it as a QC-gate line. *(hli light stress: the spot checks re-used
+  the same API, so a shared misuse would have passed.)*
 
-## Using `superpowers:brainstorming` for the Plan phase
+### Code review
 
-The brainstorming skill's dialogue pattern (clarifying questions one at a time, proposing approaches, converging, then presenting a design for approval) fits the whole Plan phase — the phase *is* one brainstorming conversation that lands the question, the KG entries, and the enumerated framing. **Three overrides apply:**
+Tests and output checks miss code that is wrong in a way that still runs. *(A
+`bool("False")` that passed 27 tests; offset paging that swapped rows while every
+count matched; a paralog rule written for arrays applied to RNA-seq.)* So the
+code gets read, by a fresh agent — not kg-coder, which wrote it — through
+`superpowers:requesting-code-review`, before the critic:
+- **always** for the methods module, at the methods milestone;
+- for any **analysis-milestone script that computes statistics, scores, clusters or
+  calls** itself rather than through the module (not plotting or report
+  scripts).
 
-1. **Capture location.** The skill's default writes a design doc to `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md`. Override: the design doc is `analyses/<slug>/proposal.md` (question + KG entries + enumerated framing), and the dialogue record — clarifying exchange in summary form, KG-grounding queries and counts, rejected alternatives — lands in `analyses/<slug>/proposal_notebook.md`.
-2. **KG grounding alongside the dialogue.** Brainstorming is pure conversation by default. The Plan phase adds MCP grounding (`list_publications`, `list_experiments`, `list_organisms` filtered to the prompt's context) before scope or framing decisions. Capture queries and counts in `proposal_notebook.md`. See the Just-in-time concrete rules above for the rationale.
-3. **Terminal action.** The skill's terminal state is invoking `superpowers:writing-plans`. **Skip this.** The Plan phase's approval advances to the Run phase (methods milestone), not to implementation-plan writing. `proposal.md` *is* the plan — the enumerated framing replaces a separate implementation plan.
+The reviewer reads the code against the proposal and the data, and checks:
+- **Explorer calls** against each tool's `docs://tools/{tool}` page: defaults,
+  paging and sort order, what each filter drops, `limit=None`, counts from
+  `total_matching`, `table_scope` handled per experiment.
+- **Logic against the proposal**: the method computes what the framing says —
+  the right contrast, direction, background, threshold, and set of experiments.
+- **Every library call whose defaults change the result.** For each call that
+  moves, joins, drops, tests or groups data: what its defaults are, what it does
+  with missing values, duplicates and ties, and whether the rows going in and out
+  are the rows intended — checked with counts, not by reading. Examples by kind
+  of work, not a complete list:
+  - *tables* (pandas, Excel readers): row counts before and after every `merge`
+    (`validate=` where a key should be unique) and what an inner merge drops;
+    `groupby` dropping NaN keys by default; index alignment in arithmetic; types
+    as read (numbers stored as text, `"n/a"`, `"False"`, header and merged rows
+    in Excel); which row `drop_duplicates` / `sort_values` keep.
+  - *statistics* (scipy, statsmodels): the 2×2 table's orientation and the
+    `alternative`; the multiple-testing method and the *family* it corrects over
+    (per experiment, per direction, overall — matching the plan); `nan_policy`;
+    `ddof`; Pearson vs Spearman as the plan says.
+  - *clustering and reduction* (scikit-learn, `scipy.cluster`): scaling before
+    distances; metric and linkage; `random_state`; how the number of clusters
+    was chosen; cluster labels are arbitrary between runs.
+  - *numbers* (numpy): NaN through sums and means; log of zero or negatives;
+    floating-point equality as a test.
+  - *sequences* (biopython): 0- vs 1-based coordinates, strand.
+  - *figures* (matplotlib, seaborn): the values drawn are the data file's; a
+    diverging colour scale is centred at zero; `clustermap` reorders rows.
+- **Reading rules**: sign conventions (log2FC direction, which arm is the
+  numerator), units, and identical values that signal a shared probe or a
+  copied table.
 
-Brainstorming's own **spec self-review** and **user-reviews-the-spec** steps are kept — they become the Plan phase's close gate, plus one addition: the fresh-context critic runs on every proposal (interpretation-only) before the researcher approves. See [step-protocol.md — The Plan phase](step-protocol.md) for the ordered close (self-review → critic → design review with the researcher → delta critic pass over the changes, repeating until approval brings no further change → commit → Run begins).
+Each finding gets a disposition, as with the critic; the review is logged as a
+QC-gate line ("Code review: methods module — 3 findings, all fixed"). It
+replaces nothing: the critic still checks the outputs.
 
-**The approval step is a design review, not a sign-off.** In both analyses so far the researcher answered "approve?" with design input — four rounds in a row in the second — and each reopened the proposal. So present the proposal at the close as a **short list of the open design choices** (what is compared, how the set is defined, which controls, what is deferred), each with your recommendation, not as a finished document to accept. Expect changes, and after them run a scoped delta critic pass over what changed.
+**When the method builds the entity set, verify in four layers** before scaling
+or handing it on, each logged as a QC-gate line. Layers 2 and 3 are done by
+someone other than the module's author.
 
-If the skill's preamble nudges toward writing a spec doc outside the analysis folder or invoking writing-plans at the end, treat those as defaults being overridden by this methodology skill (which has higher priority for research work in this repo).
-
-## QC checkpoint types
-
-What to show depends on the phase.
-
-### KG entries + framing (Plan phase)
-- Row counts per filter: experiments at each stage (started with → filter by organism → filter by assay → final)
-- Sample rows of selected entries (experiment ID, publication, TPs, omics)
-- Per-TP gene counts (`timepoints[].gene_count`) or the distinct-gene denominator (`distinct_gene_count`), **not** cumulative `gene_count` (see [anti-hallucination.md — Category 5.3](anti-hallucination.md#53-field-semantics-from-memory--cumulative-vs-per-timepoint-counts))
-- Publication attributions resolved via `list_publications`
-- Validation set selected from the KG with validation: what distinguishes an expected-positive from the expected-negative class; coverage of TPs/conditions; distributional QC
-- Hypothesis in prose; statistics decision (named test or reasoned "none"); falsifiability check phrased in KG-operational terms (what table / metric / direction would show a hit, and what would show nothing real)
-
-### Computation / metric (methods milestone)
-- Worked example: 2–3 genes or clusters through the formula with actual numbers, step by step
-- Summary statistics of the output (distribution, range, NaNs)
-- Sanity check against the validation set ("glnA should score high — does it?")
-
-### Scoring / comparison (analysis milestone)
-- Full results table in markdown (the actual numbers, not prose summary)
-- Best/worst scores, surprises, anything unexpected
-- Cross-condition comparison with expectation check against the proposal's framing
-
-### Evaluation (evaluation milestone)
-- Findings table (question/route × reference/condition) and numbered meanings — see [paper.md growth pattern](#papermd-growth-pattern)
-- Named predictions held / not held; if pre-registered labels were deferred, the falsifiability check is reported as "not evaluated as pre-registered", not replaced by a post-hoc criterion
-- Sensitivity / LOO stability where applicable
-- Harvested caveats
-
-## Code lifecycle: analysis-first, productize later
-
-Research code has two phases. Follow phase 1 during analysis; flag phase 2 candidates.
-
-### Who writes what
-
-Execution is delegated to a **coding subagent** (`superpowers:subagent-driven-development`); judgment stays in the main thread. The division is by artifact type:
-
-- **The coding subagent authors** scripts (and their docstrings), data files, figures, logs, and a factual **run-manifest** (which scripts ran, command lines, KG queries, row counts, candidate anomalies). It executes and reports facts; it does not conclude.
-- **The main thread authors** `notebook.md`, `paper.md`, `gaps_and_friction.md`, critical-review dispositions, and the decide-gate checklist — pasting the run-manifest verbatim into the mechanical notebook sections and writing every interpretive section itself.
-
-Two rules keep delegation from breaking the skill's guarantees: the subagent loads `research-methodology` (or at least the KG / gene-identity / python-api / anti-hallucination references) so it doesn't re-hallucinate gene identities or miscount fields; and the *same* subagent stays alive across a milestone's invocations so those rules and the analysis context persist. Where no subagents are available, the same work runs inline — same rules, same artifacts, same ownership. See [SKILL.md Rule 8 — Run](../SKILL.md).
-
-### Phase 1 — Analysis code (methodology-first)
-
-Code lives in the analysis directory. Goal: correct methodology, not good software engineering.
-
-**Separate reusable logic from scripts.** When the methods milestone introduces a new method, put the reusable logic in a utility module within the milestone folder (`methods/<module_name>.py`) and let scripts in later milestones import it. Scripts call utilities for specific data; utilities contain the methodology. This separation is what makes toy-testing possible and productization straightforward later.
-
-**Methods modules describe methodology, not implementation scaffolding.** For novel utilities (scoring functions, metrics, gene-set operations), the module should be minimal — the formula with a worked example, expected I/O, and the minimum code to compute it. Regular extraction/plotting scripts are straightforward enough not to need a separate utility.
-
-**Toy-data verification before real data** (`superpowers:test-driven-development`). When building a reusable utility, verify with hand-calculated toy examples first. Create small synthetic input, compute expected output by hand, run the utility, compare, log the verification in `methods/notebook.md`. Applies to anything in a shared utility; one-off scripts don't need it.
-
-**A green suite is not evidence the code is correct on real input.** Two rules close the gap:
-
-- **Fixtures use the real artifact's serialization form.** Build the toy input the way the data actually arrives — if the pipeline reads a CSV, the fixture's fields are the *strings* a CSV yields, not the Python objects you had in mind. A fixture whose input *type* differs from the real data hides every bug in the parsing layer while reporting all-green.
-- **The main thread spot-runs the utility on one real row** before the milestone closes, and logs the result as a QC-gate line. Re-deriving one real case by hand is what catches what the suite structurally cannot.
-
-*Why (Alteromonas coculture, 2026-07-23):* a reference-class assigner used `bool(row["in_candidate"])`; the real CSV stores that field as the string `"False"`, and `bool("False")` is truthy — on real data every system would have collapsed into one class, destroying the control structure the whole null comparison rested on. All 27 tests passed, because the fixture used Python booleans. A spot-run on one real CSV row caught it.
-
-**When the method constructs the entity set, one spot-run is too thin — verify in four layers.** The pilot (layer 2) takes the spot-run's place, at a larger scale. Each layer catches an error class the others structurally cannot. Run them in this order, before the set is scaled to every organism or handed to the analysis milestone, and log each as a QC-gate line. **Layers 2 and 3 are done by someone other than the module's author** — the main thread, or a fresh agent that has not seen the module — or the answer key is not independent:
-
-| Layer | What it is | What only it catches |
+| Layer | What | What only it catches |
 |---|---|---|
-| 1. Real-serialization fixtures | toy inputs in the real file form (above) | parsing traps: `bool("False")`, pandas reading `"n/a"` as NaN |
-| 2. Pilot against an independent answer key | for one organism or a handful of systems, build the expected answer step by step through MCP calls alone — not with the module — then diff the module's output against it | wrong API defaults and rule gaps (a gene-set size default that undercounted BRITE 57 vs 86; `fadD` called a transporter; a missing domain on `pstS`) |
-| 3. API-usage review | before scaling, read how the module calls each explorer function against the explorer's source and `docs://` pages: defaults, sort order, paging, what a filter drops | tool-internal behaviour no count check sees (offset paging over a non-unique sort silently swapped rows while every count passed) |
-| 4. Bin sample | before any tier or class rule is approved, look at a random sample of the members of each bin | rules that look right but fill bins wrongly (a "Medium" tier that was mostly helicases and proteases) |
+| 1. Real-format fixtures | toy inputs as the file actually arrives | parsing traps (`bool("False")`, `"n/a"` read as NaN) |
+| 2. Pilot vs an independent answer key | for one organism or a few systems, build the answer through MCP calls alone and diff | wrong API defaults, rule gaps (57 vs 86 BRITE genes; `fadD` called a transporter) |
+| 3. API-usage review | the code review above, run before scaling, at full depth on every explorer call (its source as well as its `docs://` page) | paging, sorting and filter behaviour no count sees (offset paging swapped rows while every count passed) |
+| 4. Bin sample | a random sample of each bin before its rule is approved | rules that read right but fill bins wrongly (a "Medium" tier of helicases) |
 
-The researcher sees layer 4's samples at the decide gate: a rule is approved on what it puts in the bin, not on how it reads. *(N-import coculture, 2026-10.)*
+The researcher sees layer 4's samples at the decide gate: a rule is approved on
+what it puts in the bin, not on how it reads.
 
-**Refine through the notebook QC cycle.** The co-define → do → show → explore → decide loop is how methodology gets validated. Formula corrections, edge cases, direction logic — all discovered through the researcher walking through concrete examples.
-
-### Phase 2 — Productization (software-first)
-
-After the analysis, if a utility proves reusable (used across multiple analyses), flag it for productization — a separate brainstorm with API design, tests, and documentation. It moves from the analysis directory to a shared package (e.g., `multiomics_explorer/analysis/`).
-
-Don't productize speculatively. Wait for proven reuse — the analysis notebooks across multiple analyses are the evidence.
+**Productize later, not speculatively.** A utility rewritten in two or more
+analyses is a candidate for the shared package — a separate design effort. One
+analysis's one-off is not.

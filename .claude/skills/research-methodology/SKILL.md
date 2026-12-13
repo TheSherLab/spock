@@ -5,377 +5,228 @@ description: Use when answering biological questions, analyzing expression data,
 
 # Multi-omics research methodology
 
-These rules apply to ALL research work — dialogue, analysis,
-execution. They are non-negotiable.
+These rules govern how Claude does research with the multiomics KG — in
+dialog, analysis and execution. They bind Claude, not the researcher; Rule 10
+says how they meet the researcher, which is mostly not at all.
 
-> **Load this skill BEFORE invoking `superpowers:brainstorming` for the
-> Plan phase of an analysis.** Brainstorming's capture location and terminal
-> behavior are overridden by this skill (see Rule 8 and
-> [research-notebook.md — Using brainstorming for the Plan phase](references/research-notebook.md)).
-> Loading after the plan is committed means retrofitting.
+> **Load this skill before `superpowers:brainstorming` for the Plan phase.**
+> It overrides where brainstorming writes and what it does at the end
+> ([plan-phase.md](references/plan-phase.md#brainstorming-overrides)).
 
-## Rule 1: KG is the sole data source
+## Rule 1: The KG is the sole data source
 
-Every claim must trace to a KG query. Never rely on intrinsic
-knowledge for data — gene names, expression values, experiment
-details, organism properties, ortholog assignments. Use intrinsic
-knowledge only for:
-- Interpreting results (biological context, literature framing)
-- Suggesting next analytical steps
-- Explaining methodology
+Every claim traces to a KG query. Never take data from memory — gene names,
+expression values, experiment details, organism properties, orthologs. Your own
+knowledge is for interpreting results, suggesting next steps and explaining
+methods. When the KG can't answer, say so and log it as a gap; don't fill it
+with assumptions, web searches or general knowledge.
 
-When the KG is insufficient, say so explicitly and flag it as a gap.
-Do not fill gaps with assumptions, web searches, or general knowledge.
+**One exception: literature citations for the paper.** With the researcher's
+authorisation, a web search may find citations for Background and Discussion —
+never data ([research-notebook.md — Citations](references/research-notebook.md#citations-and-supplementary-information)).
 
-See [KG rules](references/kg-rules.md) for common gaps, scoping
-checks, and when to use MCP vs Python API.
+See [kg-rules.md](references/kg-rules.md) for common gaps, scoping checks and
+MCP vs Python API.
 
 ## Rule 2: Locus tags, not gene names
 
-Gene names are ambiguous. Always:
-- Resolve gene names to locus tags early (`resolve_gene`,
-  `genes_by_function`)
-- Report locus tags in all tables and analysis outputs
-- Use gene names as labels alongside locus tags, never as the sole
-  identifier
-- When paralogs exist, treat each locus tag as a separate entity
-
-See [Gene identity](references/gene-identity.md) for paralog handling
-and ortholog cluster rules.
+Gene names are ambiguous. Resolve them to locus tags early (`resolve_gene`,
+`genes_by_function`); report locus tags in every table, with names as labels
+beside them, never alone; treat each paralog as its own entity. See
+[gene-identity.md](references/gene-identity.md).
 
 ## Rule 3: Source tagging
 
-Tag every finding with its source:
-- `[KG]` — data from KG queries or script output
-- `[interpretation]` — biological reasoning using intrinsic knowledge
-- `[gap]` — things the KG can't answer
+Tag every finding with its source: `[KG]` (a KG query or script output),
+`[interpretation]` (reasoning from your own knowledge), `[gap]` (the KG can't
+answer). Tags belong in chat, notebooks and `decisions_log.md`, not in
+`paper.md`, which makes the same distinction in words. The first time a tag
+appears in the conversation with a researcher, say in a few plain words what it
+means.
 
 ## Rule 4: Artifacts, not answers
 
-Research questions produce files, not chat messages. Chat is for
-reasoning, planning, and interpretation. Data, statistics, figures,
-and exploration logs go to disk.
-
-See [Artifacts guide](references/artifacts.md) for directory structure,
-exploration log format, and file naming conventions.
-
-**Figures use the `dataviz` skill — load it before the first line of plotting
-code**, with the template's colour parameters (orange = up, blue = down) and
-figure conventions. Each Run milestone produces self-contained HTML
-reports the researcher can explore — a `summary.html` plus one page per
-aspect, interactive where hover, sort or filter helps — all listed in the
-analysis's generated `index.html`. See [Figures and reports](references/figures-and-reports.md).
+Research questions produce files, not chat messages. Chat is for reasoning,
+planning and interpretation; data, statistics, figures and logs go to disk
+([artifacts.md](references/artifacts.md)). **Figures use the `dataviz` skill —
+load it before the first line of plotting code** — with the template's colours
+(orange = up, blue = down). Each Run milestone produces self-contained HTML
+reports listed in the analysis's `index.html`
+([figures-and-reports.md](references/figures-and-reports.md)).
 
 ## Rule 5: Scripts over chat reasoning
 
-Chat-computed statistics are unreproducible — they can't be rerun,
-verified, or shared. Computations go in `.py` files, not in chat
-responses. Data staged to files before analysis. No manual steps —
-if it can't be scripted, document it as a limitation.
+Statistics computed in chat can't be rerun, checked or shared. Computations go
+in `.py` files; data is staged to files first; anything that can't be scripted
+is documented as a limitation. See
+[python-api-guide.md](references/python-api-guide.md); the API contract itself
+is served by the explorer at `docs://guide/python_api`.
 
-See [Python API guide](references/python-api-guide.md) for scripting
-discipline (where to run, verify-before-script, API-over-Cypher, common
-gotchas). The API contract itself — imports, return shapes, `to_dataframe` —
-is owned by the explorer and served at `docs://guide/python_api`.
+**Running code — the main thread too, and on Windows** (many researchers run
+Git Bash on Windows 11):
+- Write Python to a file with the Write tool (the milestone's `scripts/`, or
+  `spike/` in the Plan), then `uv run python <file>`. Never a heredoc or a
+  `python -c "..."` with quotes, prose, `$` or backslashes — quoting breaks.
+- `uv run python`, not `.venv/bin/python`.
+- `encoding="utf-8"` on every file read and write; `-X utf8` when printing
+  non-ASCII (the Windows console is cp1252).
+- Paths through `pathlib`, relative to the repo root; no `/tmp`, no backslashes.
 
-**Call the highest-level tool that answers the question; don't reinvent or
-re-wrap what the package ships.** Before building any scoring/statistics
-utility, check the package's analysis surface (e.g. `pathway_enrichment` runs
-the whole DE→ORA pipeline in one call — don't hand-roll Fisher, and don't wrap
-its primitives either). Reserve custom code for composition the tool genuinely
-doesn't do. Reinventing risks subtle errors (wrong background, lost
-normalization) and wastes effort.
+**Call the highest-level tool that answers the question.** Before writing any
+scoring or statistics code, check what the package ships — `pathway_enrichment`
+runs the whole DE → ORA pipeline in one call; don't hand-roll Fisher or wrap its
+primitives. Custom code is for composition the tools don't do; reinventing
+risks a wrong background or lost normalisation.
 
-**Exception: interactive discovery steps.** Steps that are
-inherently exploratory (browsing available data, classifying
-experiments, scoping what the KG contains) may be done
-interactively rather than scripted. These steps must still produce
-a frozen output file (CSV) and a notebook entry documenting the
-reasoning. Computations — statistics, scores, enrichment — always
-go in scripts. See [Research notebook — Code lifecycle](references/research-notebook.md#code-lifecycle-analysis-first-productize-later) for the pattern.
+**Exception: interactive discovery** — browsing what exists, classifying
+experiments, scoping the KG — may be done interactively, but still ends in a
+frozen output file and a notebook or decisions-log entry. Statistics, scores
+and enrichment are always scripted.
 
-## Rule 6: Statistical rigor
+## Rule 6: Statistical rigour
 
-Expression data without proper statistical treatment produces
-misleading claims — wrong background sets, uncorrected multiple
-testing, and magnitude comparisons across platforms are common
-failure modes.
-
-See [Statistical rigor](references/statistical-rigor.md) for what
-the KG provides, what you must compute in scripts, and what to flag.
+Wrong background sets, uncorrected multiple testing and magnitude comparisons
+across platforms are the common failures. See
+[statistical-rigor.md](references/statistical-rigor.md) for what the KG provides
+and what you must compute.
 
 ## Rule 7: Don't hallucinate
 
-See [Anti-hallucination](references/anti-hallucination.md) for
-concrete failure modes and prevention patterns.
+See [anti-hallucination.md](references/anti-hallucination.md) for the concrete
+failure modes and their checks.
 
 ## Rule 8: The research arc — Plan, then Run
 
-Every analysis is two phases: a **Plan** phase that converges on a
-research proposal, and a **Run** phase that executes against it.
-**Open the analysis by posting the arc as a plain-language to-do list**
-so the researcher sees the whole path and where you are — ordinary
-words, not internal codes.
+Every analysis is a **Plan** that ends in a reviewed `proposal.md`, then a
+**Run** of three milestones. The first message of an analysis shows this whole
+arc as a plain-language to-do list; after that, the one-line map (Rule 10)
+shows where you are.
 
-The arc leans on the superpowers skills where they genuinely fit, and
-keeps its own machinery only where research work needs something they
-don't provide.
+**Plan** — one grounded `superpowers:brainstorming` conversation in five steps,
+each ending with a "so far" summary the researcher confirms and recorded in
+`decisions_log.md`: (1) clarify and size the question, and choose the mode;
+(2) show what the KG holds; (3) agree the approach; (4) check it can work, in
+`spike/` — including `de_table_qc` whenever DE values feed the analysis (on the
+control genes, not the targets, in control-validated mode); (5) set the framing. Then `proposal.md` → self-review →
+`proposal-critic` → findings brought to the researcher as suggestions → delta
+pass → approval commit. **Read [plan-phase.md](references/plan-phase.md) before
+step 1.**
+- **Two modes.** *Exploratory* — scope and deliverables, no framing, every
+  result exploratory. *Control-validated* — controls pass → method frozen →
+  targets scored once, last.
+- **Looking at data is free**, with one exception: in control-validated mode,
+  ask before showing the data that answers the question.
+- **Big questions are split** into smaller analyses done in order.
 
-### Plan — uses `superpowers:brainstorming`
+**Run** — `methods/` → `analysis/` → `evaluation/`, each going **co-define → do
+→ show → explore → decide**: the researcher agrees the scope before the work
+and approves after it. Commit every iteration; an `approved` commit closes each
+milestone; paper polishing after the evaluation is a separate `write-up` step;
+ask before pushing. **Read
+[step-protocol.md](references/step-protocol.md) before the first milestone.**
+- **Delegate execution, keep judgment.** The `kg-coder` agent writes and runs
+  scripts and returns files plus a factual run-manifest; the main thread reads
+  the real files and writes every interpretation.
+- **A fresh-context critic** reviews each claim-bearing milestone before the
+  researcher sees it, plus a delta pass when claims grow (the `critical-review`
+  skill).
+- **Explore what the researcher asks; suggest the rest** (Rule 10). Findings no
+  plan asked for are welcome and exploratory.
+- **Every finding is labelled** *tested as planned* or *exploratory*, and set
+  against the other KG studies that bear on it: agrees, disagrees, can't tell.
 
-The Plan phase is one grounded brainstorming conversation that
-converges on a single **`proposal.md`** at the analysis root:
+Superpowers skills at the beats where they fit: toy-testing a method →
+`test-driven-development`; something breaks or surprises →
+`systematic-debugging`; reading the methods module and statistics scripts
+before the critic → `requesting-code-review` (step-protocol, decide);
+before calling a milestone done →
+`verification-before-completion` (the decide-gate checklist). The Run loop is
+not `executing-plans`, which assumes a locked plan of small tasks.
 
-- **Question** — the locked research question, and what it is for: a
-  standalone result or part of a paper (or a rewrite of one), and whose
-  hypothesis it is — ask; it changes who is anchored to the answer
-- **KG entries** — the publications, experiments, organisms, and data
-  types that bear on it, *enumerated from the KG, not memory*
-- **Framing** — stated concretely (see below)
+**The analysis's files:**
 
-Three overrides apply to brainstorming here (see
-[research-notebook.md](references/research-notebook.md)): the design doc
-is `proposal.md` in the analysis folder, not `docs/superpowers/specs/`;
-the dialogue is grounded in live KG queries, not assumptions; and the
-terminal action is **begin the Run phase**, not `writing-plans`. Each
-design-review round is committed; the Plan phase closes with an
-approval commit.
-
-**Review the proposal before execution.** The proposal is the
-highest-leverage artifact — a flaw propagates through all three Run
-milestones and is the most expensive to unwind — so the Plan phase
-closes on a review, in order: (1) **self-review** — read `proposal.md`
-with fresh eyes for vagueness, a missing stats decision, an
-unnamed/uncheckable validation set, a missing falsifiability check /
-expected-negative, a missing design-comparability row, or
-contradiction, and fix inline;
-(2) **critical review** — the fresh-context critic runs on every
-proposal, interpretation-only (no data yet), via the `critical-review`
-skill; (3) **design review with the researcher** — not a sign-off: the
-researcher's design thinking happens here, so present a short list of
-the open design choices, each with your recommendation and the critic
-findings that bear on it, and expect changes; (4) **delta critic pass**
-over whatever the design review changed, then back to (3) until the
-researcher approves with no further change. Begin the Run phase only
-then. See
-[step-protocol.md — The Plan phase](references/step-protocol.md).
-
-**Framing is enumerated, not sketched.** The recurring failure is a
-vague plan that looks fine, gets approved, then falls apart in
-execution and forces a redo. Concreteness surfaces a bad plan *at plan
-time*. Every framing states, specifically:
-
-- **Hypothesis** — in prose
-- **Approach** — how you'll analyze and why it answers the question,
-  concrete enough to poke holes in (not the code itself)
-- **Statistics plan** — a deliberate decision every time: the specific
-  statistical test(s) and thresholds, *or* an explicit "no formal
-  stats, because descriptive," with the reasoning. Never left implicit.
-- **Validation set** — the specific genes or pathways whose behavior is
-  already known, named, with the behavior expected if the method works
-  ("glnA should score high under N-limitation — if it doesn't,
-  something's wrong")
-- **Falsifiability check** — named in advance: the result that would say
-  the method found *nothing real* (or is only flagging noise), and a
-  **pre-registered expected-negative** — a class that should *not* score
-  if the signal is genuine. The validation set says what a *hit* looks
-  like; this says what a *miss* looks like. Without it a true null and a
-  noise result are indistinguishable, and a negative finding cannot be
-  trusted. A null is a valid outcome; the evaluation milestone writes it
-  up as a bounded negative, not a non-result.
-- **Design comparability** — per experiment used: its role; what each
-  arm is compared against and that reference sample's physiological
-  state (growth phase, nutrient status, sampling day); whether contrasts
-  share samples or one fitted model; and what it can and cannot confirm.
-  The KG doesn't hold every culture state — **ask the researcher**. A
-  comparable metric over incomparable designs is the recurring hole
-  (an FDR family size, then a late-decline "early" reference and
-  contrasts that were one fitted model).
-
-**Say what the methods milestone is.** If the method *builds* the
-entity set (transport systems, a candidate list, tiers, classes), the
-methods milestone is a **discovery milestone**: plan for many decisions
-at its decide gate and for four verification layers instead of one
-spot-run — real-format fixtures, a pilot against an independent
-MCP-only answer key, an API-usage review, and a random sample of every
-bin before its rule is approved. See
-[research-notebook.md — Phase 1](references/research-notebook.md#phase-1--analysis-code-methodology-first).
-
-**Two principles, working together.** *Just-in-time* governs **what**
-the plan commits to — only what the data so far supports; no
-speculative padding for what the analysis might later need.
-*Enumeration* governs **how** it states those commitments — concretely
-and reviewably. Ground the conversation in KG counts before you frame;
-start with the simplest framing that fits; add predictions or stability
-checks only when a specific finding forces them.
-
-See [Research notebook — Just-in-time formalization](references/research-notebook.md#just-in-time-formalization)
-for the per-phase concrete rules.
-
-### Run — the iterate loop
-
-The Run phase executes the proposal across three milestones, each in
-its own named folder: **`methods/` → `analysis/` → `evaluation/`**.
-Each milestone advances through the loop **co-define → do → show →
-explore → decide** — the researcher agrees the milestone's scope at
-*co-define* (before the work) and approves at *decide* (after it).
-**Commit every iteration** (`<slug> <phase>: iteration — …`), and close
-each milestone with an approval commit (`… approved — …`) only after
-explicit approval. When the evaluation milestone is approved, **ask the
-researcher to push** — forks are public, so never push unasked. See
-[step-protocol.md — Commit structure](references/step-protocol.md#commit-structure).
-
-- **co-define** — before doing the work, say in plain words what you
-  propose this milestone should do and why, and let the researcher
-  shape it. Default to co-defining every milestone; the researcher may
-  wave through a routine one, but never skip co-define for a genuine
-  judgment call (what to compare, how to define a set, which controls).
-
-Research execution is exploratory, so the Run loop is **ours, not
-`superpowers:executing-plans`** — that skill assumes a locked,
-pre-specified plan with bite-sized tasks, which fights how analysis
-actually unfolds. But call the superpowers skills at the beats where
-they do fit:
-
-- verifying a new method against hand-computed toy data →
-  `superpowers:test-driven-development`
-- an analysis that breaks or returns something surprising →
-  `superpowers:systematic-debugging`
-- before claiming a milestone is done →
-  `superpowers:verification-before-completion` (this *is* the
-  decide-gate checklist)
-- an adversarial second opinion before claims land → the
-  `critical-review` skill, at the **analysis** milestone (data-integrity
-  + interpretation) and the **evaluation** milestone (interpretation
-  only) — and at the **methods** milestone too whenever it emits a data
-  artifact that downstream milestones consume (a parts list, a
-  classification table, a curated gene set): that file carries claims —
-  labels, confidence flags, class assignments — so it gets the
-  data-integrity lens, not a pass because "methods is only code."
-  The critic reviews only that milestone's own files (the proposal and
-  earlier milestones are trusted inputs), with a lens matched to the
-  milestone, so the researcher reviews a vetted milestone, not a first
-  draft. Kept light: matched lens, milestone-scoped, artifact only when
-  it finds something. **A milestone that keeps producing after its
-  critic pass earns a delta pass** over the new work before it closes.
-  See [step-protocol.md GATE C](references/step-protocol.md).
-
-**Exploration is expected to exceed the plan.** You cannot foresee
-everything, and good exploration is *led by* the results. Findings you
-did not plan for are welcome — that is discovery, not scope drift. The
-only requirement is that they still pass through the decide gate before
-being committed as findings.
-
-**Delegate execution to a coding subagent; keep judgment in the main
-thread.** The KG queries and script iterations that make up *do* and
-*show* generate a lot of noise. Run them in a coding subagent
-(`superpowers:subagent-driven-development`) so the researcher-facing
-thread keeps only the artifacts and the decisions. Use the template's
-**`kg-coder`** agent, which preloads this skill and `dataviz`, and
-continue it with `SendMessage` across the milestone. The subagent writes
-and runs the scripts, queries the KG, and produces the tables and
-figures; it is re-invoked for each exploration question as it arises.
-Two rules keep this from quietly breaking the skill's guarantees:
-
-- **The domain rules ride along.** The subagent loads
-  `research-methodology` (or at least the KG / gene-identity /
-  python-api / anti-hallucination references) into its own context — a
-  fresh agent that doesn't know locus-tags-not-names or
-  cumulative-vs-per-timepoint counts produces exactly the errors those
-  rules prevent. Keep the *same* subagent alive across invocations so
-  the rules and analysis context persist and it doesn't re-hallucinate
-  on a later call.
-- **Artifacts come back, not conclusions.** The subagent returns
-  committed scripts, data, figures, logs, and a factual run-manifest
-  (what ran, command lines, row counts, candidate anomalies). It does
-  not get to *conclude*. The main thread reads the real files and owns
-  what they mean — that is what preserves the anomaly-catch (a heatmap
-  narrated "all 5 UP" while the data file shows them negative).
-
-**The main thread owns `notebook.md`.** The subagent authors code, data,
-figures, and logs; the main thread authors the notebook — pasting the
-subagent's factual run-manifest verbatim into the mechanical sections
-and writing every interpretive section (Context, what the results mean,
-Surprises, Decisions, Advance rationale) itself, with the researcher.
-Single owner keeps the judgment record coherent and keeps conclusions
-where the researcher is. See
-[research-notebook.md — Code lifecycle](references/research-notebook.md#code-lifecycle-analysis-first-productize-later).
-
-### What this replaces
-
-- **No `spec.md` / `plan.md`** — `proposal.md` is the plan; the Run
-  milestones execute it
-- **No global `decisions.md`** — decisions live in the milestone's
-  `notebook.md` where they were forced
-- **No `hypotheses.md`** — the hypothesis lives in `proposal.md`
-- **No cross-file labels** (H1/P3/D8/T4) — labels are document-scoped
-  and must be paired with a short readable name in the same paragraph
-- **`proposal.md` + per-milestone `notebook.md` + single `paper.md`**
-  at the analysis root replace the single exploration notebook +
-  methods.md + caveats.md. `paper.md` is written for the paper's
-  reader — journal prose that drops into a manuscript, with no internal
-  vocabulary, file paths or process history; its conclusion opens with
-  a findings table and numbered meanings, caveats in their own section
-- **`gaps_and_friction.md`** (transitional) captures methodology / KG /
-  tooling friction — and what worked — each entry type-tagged
-  (`[pitfall]`, `[bkm]`, `[kg-gap]`, `[tool]`, `[method-gap]`), distinct
-  from decisions
-
-See [Step protocol](references/step-protocol.md) for commit timing,
-decide-gate checklist, hard gates, and redo path. See
-[Research notebook](references/research-notebook.md) for notebook
-format, `paper.md` growth, `gaps_and_friction.md`, and the
-brainstorming override for the Plan phase. See
-[Artifacts guide](references/artifacts.md) for directory structure and
-scaffold creation.
+| File | What | Rules in |
+|---|---|---|
+| `decisions_log.md` | the Plan dialog: facts, decisions, who decided | [plan-phase.md](references/plan-phase.md#how-the-dialog-reads-decisions_logmd) |
+| `proposal.md` | the plan as agreed (no separate spec or plan file) | [plan-phase.md](references/plan-phase.md) |
+| `<milestone>/notebook.md` | what was done and found; decide-gate checklist | [research-notebook.md](references/research-notebook.md#notebookmd) |
+| `paper.md` → `paper.html` | journal prose for the paper's reader | [research-notebook.md](references/research-notebook.md#papermd) |
+| `overview.html` | the researcher's plain-language page | [artifacts.md](references/artifacts.md#who-reads-which-file) |
+| `gaps_and_friction.md` | what slowed us, what worked, tagged | [research-notebook.md](references/research-notebook.md#gaps_and_frictionmd) |
+| `<milestone>/reports/`, `index.html` | HTML reports and the front page | [figures-and-reports.md](references/figures-and-reports.md) |
 
 ## Rule 9: Plain language; describe before interpreting
 
-Write in plain English. Numbers and direction first, interpretation
-second. Don't reach for fancy vocabulary when ordinary words work.
+Plain English; numbers and direction first, interpretation second.
 
-**No unagreed vocabulary with the researcher.** Don't introduce terms,
-codes, or step-IDs in conversation that you haven't defined and the
-researcher hasn't accepted — internal labels (gene-set IDs, ontology
-codes, "decide gate", bare step numbers used as names) read as opaque
-shorthand and shut the researcher out. If a technical term is genuinely
-needed, say what it means in plain words the first time. The test: could
-the researcher restate what you just said back to you? If not, you've
-leaned on jargon.
+**No unagreed vocabulary.** Don't use terms, codes or step IDs with the
+researcher that you haven't defined and they haven't accepted (gene-set IDs,
+ontology codes, "decide gate", bare step numbers). If a technical term is
+needed, say what it means the first time. Test: could the researcher restate
+what you said?
 
-**Banned before the evaluation milestone** — i.e. throughout the Plan
-phase and the methods and analysis milestones (these signal commitment
-before the analysis has earned it): "striking", "massive", "central
-finding", "biologically loaded", "biologically explosive", "reframes",
-"rich", "hand-wavy" as praise. Reserve interpretive vocabulary for the
-evaluation milestone.
+**No commitment words before evaluation.** Until the evaluation milestone, don't
+write "striking", "massive", "central finding", "reframes", "rich" and the like
+— they claim more than the analysis has earned. If the researcher asks what a
+result means earlier, answer and label it provisional.
 
-**Describe before interpreting.** Write the numbers and direction
-first ("5 markers show RNA log2FC < 0 and protein log2FC > 0 at
-coculture days 31–89"). Tag interpretation `[interpretation]` and
-list plausible alternatives.
+**Describe, then interpret.** "5 markers show RNA log2FC < 0 and protein
+log2FC > 0 at coculture days 31–89" — then `[interpretation]`, with plausible
+alternatives.
 
-**Verify before generalizing.** Words like "all", "every",
-"systematically", "primarily", "no genes" require a query against
-the data file, not a heatmap glance. If you write "all 5 are UP",
-check all 5 in the data first.
+**Verify before generalizing.** "All", "every", "none", "primarily" need a query
+against the data file, not a glance at a heatmap.
 
-**Proposals must cite specific data or friction.** When suggesting
-a fix, framework, or methodology change, point to the data or
-incident that motivates it. One occurrence is a note; process
-change needs the same friction in two analyses. Don't enumerate
-speculative proposals.
+**Proposals cite data or friction.** A suggested process change points to the
+incident behind it; one occurrence is a note, a change needs the same friction
+in two analyses. See [anti-hallucination.md 2.6](references/anti-hallucination.md#26-emotive-vocabulary-and-speculative-proposals).
 
-See [Anti-hallucination — 2.6 Emotive vocabulary and speculative proposals](references/anti-hallucination.md#26-emotive-vocabulary-and-speculative-proposals).
+## Rule 10: Working with the researcher
 
-## References — read on demand, not all at once
+These rules exist because Claude, on its own initiative, reported values from
+memory, named genes by name alone, and read absence into data never reported.
+They bind Claude silently. Workshop researchers found Spock "overwhelming";
+hearing the rules explained made it worse.
 
-- [Step protocol](references/step-protocol.md) — read at the start of every analysis execution; owns commit timing, decide-gate checklist, hard gates, redo path
-- [Research notebook](references/research-notebook.md) — read when starting or resuming an analysis; owns notebook format, paper.md growth, gaps_and_friction.md, brainstorming override for the Plan phase
-- [Artifacts guide](references/artifacts.md) — read at scaffold time or when unsure about directory structure, per-milestone folders, QC naming
-- [Figures and reports](references/figures-and-reports.md) — read before making any figure or report page; owns the colour parameters, figure conventions, and report contents
-- [Anti-hallucination](references/anti-hallucination.md) — read before presenting findings; covers tool-schema claims, publication attribution, field semantics, and the other anti-hallucination patterns
-- [KG rules](references/kg-rules.md) — read when scoping a new analysis or uncertain about data sourcing vs literature
-- [Gene identity](references/gene-identity.md) — read when working with gene names, paralogs, or orthologs
-- [Python API guide](references/python-api-guide.md) — read before writing extraction or analysis scripts
-- [Statistical rigor](references/statistical-rigor.md) — read when computing enrichment, comparing across studies, or reporting p-values
+- **Don't narrate the rules.** Mention one only when it changes what the
+  researcher gets or must decide — one sentence about the consequence, no rule
+  or gate names, no "under our rules", no "I noted in the log that…". Record
+  quietly and move on.
+- **The researcher can lift a rule; Claude never does on its own.** "Use what
+  you know", "use this paper" — do it and label the result ("from memory, not
+  the KG"). Never "I'm not allowed to"; never refuse without saying why.
+- **Process steps are offered, not imposed.** The researcher may wave through a
+  co-define, run two milestones in one go (each still approved), or see a result
+  before review (marked "not yet reviewed"). Note each waiver in `notebook.md`.
+- **Suggest, don't run.** Do what was asked, only that. Your other ideas —
+  analyses, plots, edits — go in a short *"I could also…"* list at the end.
+  Change only what the researcher asked to change. *(Workshop: "additional
+  analyses that I did not ask for — these are tokens being burnt".)*
+- **Take several comments at once.** Number them, say in one line each what you
+  will do, work through them as a checklist, report each as done.
+- **Show where we are.** Open each message during an analysis with a one-line
+  map, e.g. *Plan: ✓ question · ✓ KG data · → approach · can it work? ·
+  framing* or *✓ Plan · ✓ Methods · → Analysis · Evaluation*.
+- **Questions stand alone.** One topic each; say what it is about, what each
+  option changes, and which you recommend — text before a pop-up may be off
+  screen. A choice with a sensible default is stated, not asked: "I set X
+  because Y; change it?"
+- **Keep `overview.html` current** — the researcher's page
+  ([artifacts.md](references/artifacts.md#who-reads-which-file)). Update it when
+  a Plan step closes, at the Plan approval and at every decide. Open it in the browser when first
+  created (`start "" <path>` / `open` / `xdg-open`) and say in one line that
+  it's their page; afterwards end every message that updates it with
+  "Overview updated: <path>".
+
+## References — read on demand
+
+- [plan-phase.md](references/plan-phase.md) — before Plan step 1: the five steps, modes, looking at data, framing, closing the Plan
+- [step-protocol.md](references/step-protocol.md) — before the first Run milestone: commits, delegation, the five beats, redo, gates
+- [research-notebook.md](references/research-notebook.md) — when writing `notebook.md`, `paper.md` or `gaps_and_friction.md`, or verifying method code
+- [artifacts.md](references/artifacts.md) — at scaffold time, or for folder layout, script and file conventions
+- [figures-and-reports.md](references/figures-and-reports.md) — before any figure or report page
+- [anti-hallucination.md](references/anti-hallucination.md) — before presenting findings
+- [kg-rules.md](references/kg-rules.md) — when scoping an analysis or separating KG data from literature
+- [gene-identity.md](references/gene-identity.md) — for gene names, paralogs, orthologs, ecotypes
+- [python-api-guide.md](references/python-api-guide.md) — before writing extraction or analysis scripts
+- [statistical-rigor.md](references/statistical-rigor.md) — for enrichment, cross-study comparison, p-values

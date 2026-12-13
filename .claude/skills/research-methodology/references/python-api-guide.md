@@ -19,8 +19,9 @@ For **which** interface to use (browse in MCP vs extract in Python), see
 ## Where to run scripts
 
 - **Run from the template repo root (your clone).** The explorer is
-  installed into this project's venv by `uv sync`. Use `uv run script.py`
-  or `.venv/bin/python script.py`.
+  installed into this project's venv by `uv sync`. Use `uv run python
+  script.py` — it works on every OS (the venv interpreter is
+  `.venv/bin/python` on Linux/Mac but `.venv\Scripts\python.exe` on Windows).
 - **Do not** use `uv run --directory /path/to/multiomics_explorer` — that
   runs in the wrong environment. There is no sibling explorer clone in the
   template model; the explorer lives in your venv.
@@ -64,6 +65,13 @@ authoritative import surface is in `docs://guide/python_api` — import from
 the top-level `multiomics_explorer` namespace only; deeper paths
 (`.api`, `.analysis.frames`, …) are internal implementation detail the
 package explicitly tells you not to import from.
+
+**One default differs: enrichment rows.** `pathway_enrichment`,
+`cluster_enrichment` and `gene_set_enrichment` return every tested row from
+Python (`include_nonsignificant=True`) but only significant rows over MCP
+(`False`, to stay inside the output limit). Whenever a script's table is set
+beside an MCP answer, pass `include_nonsignificant` explicitly on both, or the
+two will disagree on which rows exist.
 
 `to_dataframe(result)` is the single entry point for turning any result
 into a flat, CSV-safe DataFrame — it auto-dispatches on result shape. Don't
@@ -130,6 +138,10 @@ aggregations the API doesn't expose.
 | Hand-flattening nested fields, then `.to_csv()` breaks | Use `to_dataframe(result)` — handles all flattening; see `docs://guide/python_api`. |
 | Setting an arbitrarily high `limit=10000` | Use `limit=None` to get all results without guessing. |
 | Writing raw `run_cypher` when an API function would cover it | Inspect `_by_X` signatures first (see above). |
-| Treating `not_known` cells as "not measured" | `not_known` may mean "measured but not significant" — check `groups_tested_not_responded` for genes confirmed tested with no response, and `list_experiments` for the treatment type's `table_scope`. See [anti-hallucination.md — 4.4](anti-hallucination.md#44-measurement-failure-vs-biological-absence). |
+| Reading `not_known` / `not_responded` cells from memory | Their meaning depends on each experiment's `table_scope` (a significant-only table can't show a non-response). Read `docs://analysis/expression` and `docs://tools/gene_response_profile` before interpreting them; never read either as a tested negative or as "not measured" without that check. See [anti-hallucination.md — 4.4](anti-hallucination.md#44-measurement-failure-vs-biological-absence). |
+| Hand-coding up / ns / down / undefined calls from `table_scope` | Use `response_matrix(genes, organism=…, group_by='timepoint')`: one column per experiment × time point, cells `up` / `down` / `mixed` / `not_responded` / `not_known`, with a missing gene read from each table's scope. Leave `paralog_aware` off: its `paralog_reported` is far broader than the twin rule; set the rare twin cell by hand as [gene-identity.md](gene-identity.md#paralog-handling) says. Pass `exclude_low_signal=True` when an experiment carries `fold_change_inflated_at_low_counts`; a dropped cell reads `not_known`, not `down`. Check it against `de_table_qc` `absent_gene_means`, and collapse duplicated twins yourself (see [gene-identity.md](gene-identity.md#paralog-handling)). Don't re-implement sign, extreme-value or paralog checks — `de_table_qc` returns them. |
+| Taking a source study's per-gene calls (periodic, cluster label, score) from the paper's PDF or supplement | Check `list_derived_metrics(experiment_ids=[…])` first; if it is there, read it with `genes_by_boolean_metric` / `genes_by_numeric_metric` / `genes_by_categorical_metric`, or `gene_derived_metrics` for given genes. See `docs://analysis/derived_metrics` and [plan-phase.md](plan-phase.md) step 2. *(hli non-MED4: a daily-rhythm table was read from the PDF though it was in the KG.)* |
+| Dropping a `warnings` line (caveat or provenance) in a script | Write every result's warnings to the run log: `result["warnings"]` on dict results, `result.warnings` on an `EnrichmentResult`, `df.attrs["warnings"]` on DataFrames from `response_matrix` and `to_dataframe`. See [anti-hallucination.md — 3.4](anti-hallucination.md#34-ignoring-the-kgs-caveats-on-a-table). |
+| Parsing numbers out of KG free text (`temporal_pattern`, `design_notes`, `table_scope_detail`) with a regex | KG curation rewords these between builds, and a regex that stops matching returns nothing, without an error. Prefer a structured field; if there is none, assert the parse matched every row it should (`assert n_matched == n_rows`) so a rewording fails loudly. *(hli light stress: a KG rebuild reworded the diel-cluster text and the stated peaks went to NaN with exit code 0.)* |
 | Extracting with `verbose=True` but not joining `product`/`gene_category` into gene-level outputs | Join metadata immediately — don't defer annotation to a separate step. Unnamed genes in signature CSVs are opaque. |
 | Not checking for `timepoint=single` or null after extraction | After extraction, explicitly check for experiments with single/null timepoints and confirm they're handled correctly in downstream scripts (plotting, groupby). |
