@@ -73,7 +73,7 @@ if tags:
 ' "$LOCAL_VER" 2>/dev/null)"
   if [[ -n "$LATEST" ]]; then
     yellow "⚠ template v${LOCAL_VER} — latest is v${LATEST}"
-    yellow "   update:  git pull upstream main && uv sync   (changes: CHANGELOG.md)"
+    yellow "   update:  git pull --no-rebase upstream main && uv sync   (how: README, \"Updating your fork\")"
   fi
 fi
 
@@ -263,7 +263,7 @@ version_compat_failed = any(
 )
 if version_compat_failed:
     red(f"✗ Version mismatch: {report.get('summary')}")
-    yellow("   Either upgrade the explorer (git pull upstream main && uv sync)")
+    yellow("   Either upgrade the explorer (git pull --no-rebase upstream main && uv sync)")
     yellow("   or use a KG release whose mcp_min_version your explorer satisfies.")
     sys.exit(4)
 

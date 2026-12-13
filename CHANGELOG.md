@@ -280,6 +280,14 @@ analysis milestone. The KG now reviews every DE table, and the explorer's new
   Python's `packaging` (now a direct dependency) and skips tags it can't parse.
   No current version is affected, since every tag so far is an alpha.
 
+### Added — updating a fork
+
+- **README, "Updating your fork to a new Spock version":** step by step, with what
+  to do about conflicts.
+- The update command is now `git pull --no-rebase upstream main`. Without the
+  flag, recent git refuses to pull into a fork that has its own commits.
+- `gene_set_enrichment` is on the allow-list.
+
 ### Upgrade notes — explorer alpha.7 and KG alpha.10
 
 Re-running four analyses (85 scripts) on the new stack: nothing fails, and no
