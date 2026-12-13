@@ -181,7 +181,7 @@ What you get back at each step:
 
 ## Updating your fork to a new Spock version
 
-Preflight tells you when a newer version is out. Updating merges it into your
+Preflight tells you when a newer version is out (if `upstream` is set, step 2). Updating merges it into your
 fork: your analyses, usage logs and `.env` stay as they are, and you get the new
 skills, scripts and explorer version. Run these in a terminal (Git Bash on
 Windows), from your fork's folder.
@@ -192,15 +192,19 @@ explorer and KG versions the release needs. Its upgrade notes say what could
 change the results of scripts you already have. If you are in the middle of an
 analysis, finish the current milestone first.
 
-**2. Check that your fork knows where Spock is** (needed once):
+**2. Check that your fork knows where Spock is.** Your fork needs a link to the
+original Spock repo, called `upstream`. It is set once per computer, and easy to
+have missed during setup:
 
 ```bash
-git remote -v          # look for a line starting with "upstream"
-# if there is none:
-git remote add upstream https://github.com/TheSherLab/spock.git
-# if it points to the old address (multiomics_research_template):
-git remote set-url upstream https://github.com/TheSherLab/spock.git
+git remote -v
 ```
+
+| What you see | What to do |
+|---|---|
+| `upstream` lines with `TheSherLab/spock` | Nothing, go to step 3 |
+| No `upstream` lines | `git remote add upstream https://github.com/TheSherLab/spock.git` |
+| `upstream` lines with another address, such as the old `multiomics_research_template` | `git remote set-url upstream https://github.com/TheSherLab/spock.git` |
 
 **3. Commit your own work**, so the update can't mix with it:
 
@@ -263,6 +267,31 @@ lost, and `git merge --abort` takes you back to where you were before the pull.
 
 When `git status` shows no more conflicts, finish with `git commit --no-edit` and
 `uv sync`, then go on from step 5.
+
+### Update FAQ
+
+**"fatal: 'upstream' does not appear to be a git repository".** The link to Spock
+was never set on this computer. Do step 2, then repeat the pull.
+
+**Preflight never told me there was a new version.** Without `upstream`, preflight
+can only look at your own fork, which doesn't get Spock's new versions by itself.
+Do step 2 and run preflight again.
+
+**"fatal: Need to specify how to reconcile divergent branches".** The pull was run
+without `--no-rebase`. Use the command in step 4.
+
+**`git remote -v` shows `TheSherLab/spock` as `origin`.** You cloned Spock itself, not
+a fork, so you can update but can't push your work. Fork Spock on GitHub, then:
+
+```bash
+git remote set-url origin <your-fork-url>
+git remote add upstream https://github.com/TheSherLab/spock.git   # if you have no upstream yet
+git push -u origin main
+```
+
+**"fatal: refusing to merge unrelated histories".** Your copy was started from a ZIP
+download, not a fork, so git can't update it. Make a fork, clone it, and copy your
+`analyses/` and `usage/` folders and your `.env` into it.
 
 ---
 

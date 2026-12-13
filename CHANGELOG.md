@@ -282,7 +282,7 @@ analysis milestone. The KG now reviews every DE table, and the explorer's new
 
 ### Added — updating a fork
 
-- **README, "Updating your fork to a new Spock version":** step by step, with what
+- **README, "Updating your fork to a new Spock version":** step by step, with a FAQ and what
   to do about conflicts.
 - The update command is now `git pull --no-rebase upstream main`. Without the
   flag, recent git refuses to pull into a fork that has its own commits.
